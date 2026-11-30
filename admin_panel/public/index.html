@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Online Bazar — Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen">
+
+  <!-- LOGIN VIEW -->
+  <div id="loginView" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-lg border border-slate-200 p-8">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          OB
+        </div>
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Online Bazar Admin</h1>
+          <p class="text-xs text-slate-500">Seller, Customer & Policy Governance</p>
+        </div>
+      </div>
+
+      <form id="loginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Admin Email</label>
+          <input id="loginEmail" type="email" required placeholder="admin@onlinebazar.bd"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wide text-slate-600 mb-1">Password</label>
+          <input id="loginPassword" type="password" required placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+        </div>
+        <div id="loginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg p-2.5"></div>
+        <button type="submit"
+          class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-xl text-sm transition">
+          Sign In to Admin Panel
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- DASHBOARD VIEW -->
+  <div id="dashboardView" class="hidden">
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+      <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-sm">
+            OB
+          </div>
+          <div>
+            <h1 class="text-base font-bold text-slate-900 leading-tight">Online Bazar Admin</h1>
+            <p class="text-xs text-slate-500">Minimal Marketplace Control Panel</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="loadOverview()" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 transition">
+            Refresh
+          </button>
+          <button onclick="logout()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition">
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      <!-- Setup Warnings (shown only if needed) -->
+      <div id="invalidKeyBanner" class="hidden bg-red-50 border border-red-300 text-red-900 rounded-xl p-4 text-xs leading-relaxed">
+        <strong>API Key Mismatch Detected:</strong> The <code>SUPABASE_SERVICE_ROLE_KEY</code> in <code>admin_panel/.env</code> does not match <code id="currentSbUrl"></code> (it may be from another Supabase project or have a typo). Copy <strong>Project URL</strong>, <strong>Publishable/Anon Key</strong>, and <strong>Secret/service_role Key</strong> from the <em>same</em> Supabase project!
+      </div>
+      <div id="serviceKeyBanner" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-4 text-xs leading-relaxed">
+        <strong>Action Required for Blocking:</strong> <code>SUPABASE_SERVICE_ROLE_KEY</code> is currently empty in <code>admin_panel/.env</code>.
+        You can view all Sellers & Customers right now, and once you paste your Supabase <code>service_role</code> secret key into <code>admin_panel/.env</code>, Block/Unblock will work immediately.
+      </div>
+      <div id="migrationBanner" class="hidden bg-blue-50 border border-blue-300 text-blue-900 rounded-xl p-4 text-xs leading-relaxed">
+        <strong>Database Setup Notice:</strong> <span id="migrationBannerText">Run <code>supabase/admin_block_migration.sql</code> inside your Supabase Dashboard &rarr; SQL Editor to add <code>is_blocked</code> and <code>platform_policies</code>.</span>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Sellers</p>
+          <p id="statSellers" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Customers</p>
+          <p id="statCustomers" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-red-600 font-medium">Blocked Users</p>
+          <p id="statBlocked" class="text-2xl font-bold text-red-600 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500 font-medium">Total Products</p>
+          <p id="statProducts" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
+          <p class="text-xs text-slate-500 font-medium">Total Orders</p>
+          <p id="statOrders" class="text-2xl font-bold text-emerald-700 mt-1">0</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Search -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="border-b border-slate-200 px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <button id="tabBtn-sellers" onclick="switchTab('sellers')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 text-white">
+              Sellers
+            </button>
+            <button id="tabBtn-customers" onclick="switchTab('customers')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
+              Customers
+            </button>
+            <button id="tabBtn-policies" onclick="switchTab('policies')"
+              class="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">
+              Policies & Rules
+            </button>
+          </div>
+
+          <div id="filterControls" class="flex items-center gap-2">
+            <input id="searchInput" oninput="renderTables()" type="text" placeholder="Search name, email, shop..."
+              class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs w-48 sm:w-60 focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            <select id="statusFilter" onchange="renderTables()"
+              class="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600">
+              <option value="all">All Status</option>
+              <option value="active">Active Only</option>
+              <option value="blocked">Blocked Only</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- SELLERS TABLE -->
+        <div id="panel-sellers" class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                <th class="py-3 px-4">Seller</th>
+                <th class="py-3 px-4">Shop Info</th>
+                <th class="py-3 px-4">Products</th>
+                <th class="py-3 px-4">Status & Reason</th>
+                <th class="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="sellersBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- CUSTOMERS TABLE -->
+        <div id="panel-customers" class="hidden overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold uppercase text-slate-500">
+                <th class="py-3 px-4">Customer</th>
+                <th class="py-3 px-4">Contact / Address</th>
+                <th class="py-3 px-4">Orders</th>
+                <th class="py-3 px-4">Status & Reason</th>
+                <th class="py-3 px-4 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody id="customersBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+
+        <!-- POLICIES PANEL -->
+        <div id="panel-policies" class="hidden p-4 sm:p-6 space-y-6">
+          <div>
+            <h2 class="text-sm font-bold text-slate-900">Active Marketplace Policies</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Any seller or customer violating these rules can be blocked with one click.</p>
+          </div>
+          <div id="policiesGrid" class="grid sm:grid-cols-2 gap-3.5"></div>
+
+          <form id="policyForm" class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <h3 class="text-xs font-bold uppercase tracking-wide text-slate-700">Add New Policy Rule</h3>
+            <div class="grid sm:grid-cols-3 gap-3">
+              <input id="polCode" required placeholder="Code (e.g. SEL-04)" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white" />
+              <select id="polRole" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white">
+                <option value="seller">Seller Policy</option>
+                <option value="customer">Customer Policy</option>
+                <option value="both">Both (General)</option>
+              </select>
+              <select id="polSeverity" class="rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white">
+                <option value="high">High Severity</option>
+                <option value="critical">Critical (Immediate Block)</option>
+                <option value="warning">Warning</option>
+              </select>
+            </div>
+            <input id="polTitle" required placeholder="Policy Title (e.g. Price Manipulation)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white" />
+            <textarea id="polDesc" required rows="2" placeholder="Clear rule description..." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs bg-white"></textarea>
+            <button type="submit" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2 rounded-lg">
+              Save Policy
+            </button>
+          </form>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- BLOCK REASON MODAL -->
+  <div id="blockModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-slate-200 p-6 space-y-4">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Block Account</h3>
+        <p id="blockModalSubtitle" class="text-xs text-slate-500 mt-1"></p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Select Broken Policy</label>
+        <select id="blockPolicySelect" onchange="applySelectedPolicy()"
+          class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs bg-white">
+          <option value="">-- Choose a policy or write custom reason --</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-700 mb-1">Block Reason (Shown to User in App)</label>
+        <textarea id="blockReasonInput" rows="3" placeholder="Write why this user is being blocked..."
+          class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-red-500"></textarea>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeBlockModal()" class="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 hover:bg-slate-50">
+          Cancel
+        </button>
+        <button id="confirmBlockBtn" onclick="confirmBlockUser()"
+          class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white">
+          Confirm Block
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let adminToken = localStorage.getItem('ob_admin_token') || '';
+    let activeTab = 'sellers';
+    let state = { sellers: [], customers: [], policies: [] };
+    let pendingBlockTarget = null;
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function apiFetch(url, options = {}) {
+      const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+      if (adminToken) headers['Authorization'] = `Bearer ${adminToken}`;
+      const res = await fetch(url, { ...options, headers });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 401 && url !== '/api/login') {
+        logout();
+        throw new Error('Session expired. Please sign in again.');
+      }
+      if (!res.ok) throw new Error(data.error || 'Request failed');
+      return data;
+    }
+
+    document.getElementById('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById('loginError');
+      errBox.classList.add('hidden');
+      try {
+        const email = document.getElementById('loginEmail').value;
+        const password = document.getElementById('loginPassword').value;
+        const res = await apiFetch('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+        adminToken = res.token;
+        localStorage.setItem('ob_admin_token', adminToken);
+        showView('dashboard');
+        await loadOverview();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove('hidden');
+      }
+    });
+
+    function logout() {
+      adminToken = '';
+      localStorage.removeItem('ob_admin_token');
+      showView('login');
+    }
+
+    function showView(view) {
+      document.getElementById('loginView').classList.toggle('hidden', view !== 'login');
+      document.getElementById('dashboardView').classList.toggle('hidden', view !== 'dashboard');
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      ['sellers', 'customers', 'policies'].forEach((t) => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tab) {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 text-white';
+        } else {
+          btn.className = 'px-3.5 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100';
+        }
+      });
+      document.getElementById('filterControls').classList.toggle('hidden', tab === 'policies');
+    }
+
+    async function loadOverview() {
+      try {
+        const data = await apiFetch('/api/overview');
+        state.sellers = data.sellers || [];
+        state.customers = data.customers || [];
+        state.policies = data.policies || [];
+
+        document.getElementById('statSellers').textContent = data.stats.totalSellers;
+        document.getElementById('statCustomers').textContent = data.stats.totalCustomers;
+        document.getElementById('statBlocked').textContent = data.stats.blockedUsers;
+        document.getElementById('statProducts').textContent = data.stats.totalProducts;
+        document.getElementById('statOrders').textContent = data.stats.totalOrders;
+
+        document.getElementById('invalidKeyBanner').classList.toggle('hidden', !data.invalidServiceKey);
+        if (data.supabaseUrl) {
+          document.getElementById('currentSbUrl').textContent = data.supabaseUrl;
+        }
+        document.getElementById('serviceKeyBanner').classList.toggle(
+          'hidden',
+          Boolean(data.hasServiceKey) || Boolean(data.invalidServiceKey)
+        );
+        const migBanner = document.getElementById('migrationBanner');
+        const migText = document.getElementById('migrationBannerText');
+        if (data.schemaMissing) {
+          migBanner.classList.remove('hidden');
+          migText.innerHTML = 'Your Supabase project does not have the tables created yet (currently showing <strong>Demo Preview Mode</strong> so you can test Block/Unblock right away!). Run <code>supabase/schema.sql</code> and then <code>supabase/admin_block_migration.sql</code> in Supabase SQL Editor to connect live app users.';
+        } else if (data.migrationMissing) {
+          migBanner.classList.remove('hidden');
+          migText.innerHTML = 'Run <code>supabase/admin_block_migration.sql</code> inside your Supabase Dashboard &rarr; SQL Editor to enable live <code>is_blocked</code> &amp; <code>platform_policies</code>.';
+        } else {
+          migBanner.classList.add('hidden');
+        }
+
+        renderTables();
+        renderPolicies();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function filterList(items) {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const status = document.getElementById('statusFilter').value;
+      return items.filter((item) => {
+        if (status === 'active' && item.isBlocked) return false;
+        if (status === 'blocked' && !item.isBlocked) return false;
+        if (!q) return true;
+        const hay = `${item.fullName} ${item.email} ${item.shopName || ''} ${item.phone || ''} ${item.vendorCode || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
+    }
+
+    function renderTables() {
+      const sellers = filterList(state.sellers);
+      const sellersBody = document.getElementById('sellersBody');
+      if (sellers.length === 0) {
+        sellersBody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">No sellers found.</td></tr>`;
+      } else {
+        sellersBody.innerHTML = sellers.map((s) => `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-900">${escapeHtml(s.fullName)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(s.email)}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="font-medium text-slate-800">${escapeHtml(s.shopName)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(s.vendorCode)} &bull; ${escapeHtml(s.phone)}</div>
+            </td>
+            <td class="py-3.5 px-4 text-xs font-semibold text-slate-700">${s.productCount} items</td>
+            <td class="py-3.5 px-4">
+              ${s.isBlocked
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">Blocked</span>
+                   <div class="text-[11px] text-red-600 mt-1 max-w-xs">${escapeHtml(s.blockReason)}</div>`
+                : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Active</span>`
+              }
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              ${s.isBlocked
+                ? `<button onclick="unblockUser('${s.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">Unblock</button>`
+                : `<button onclick="openBlockModal('${s.id}', 'seller', '${escapeHtml(s.fullName)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">Block</button>`
+              }
+            </td>
+          </tr>
+        `).join('');
+      }
+
+      const customers = filterList(state.customers);
+      const customersBody = document.getElementById('customersBody');
+      if (customers.length === 0) {
+        customersBody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-xs text-slate-400">No customers found.</td></tr>`;
+      } else {
+        customersBody.innerHTML = customers.map((c) => `
+          <tr class="hover:bg-slate-50/80">
+            <td class="py-3.5 px-4">
+              <div class="font-semibold text-slate-900">${escapeHtml(c.fullName)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(c.email)}</div>
+            </td>
+            <td class="py-3.5 px-4">
+              <div class="text-xs text-slate-700">${escapeHtml(c.phone)}</div>
+              <div class="text-[11px] text-slate-500 truncate max-w-xs">${escapeHtml(c.address)}</div>
+            </td>
+            <td class="py-3.5 px-4 text-xs text-slate-700">
+              <span class="font-semibold">${c.orderCount}</span> orders &bull; ৳${Number(c.totalSpent).toLocaleString()}
+            </td>
+            <td class="py-3.5 px-4">
+              ${c.isBlocked
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700">Blocked</span>
+                   <div class="text-[11px] text-red-600 mt-1 max-w-xs">${escapeHtml(c.blockReason)}</div>`
+                : `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Active</span>`
+              }
+            </td>
+            <td class="py-3.5 px-4 text-right">
+              ${c.isBlocked
+                ? `<button onclick="unblockUser('${c.id}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100">Unblock</button>`
+                : `<button onclick="openBlockModal('${c.id}', 'customer', '${escapeHtml(c.fullName)}')" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">Block</button>`
+              }
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    function renderPolicies() {
+      const grid = document.getElementById('policiesGrid');
+      grid.innerHTML = state.policies.map((p) => `
+        <div class="p-4 rounded-xl border border-slate-200 bg-white space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtml(p.code)} &bull; ${escapeHtml(p.target_role).toUpperCase()}</span>
+            <span class="text-[11px] font-semibold ${p.severity === 'critical' ? 'text-red-600' : 'text-amber-600'}">${escapeHtml(p.severity).toUpperCase()}</span>
+          </div>
+          <h4 class="text-sm font-bold text-slate-900">${escapeHtml(p.title)}</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(p.description)}</p>
+        </div>
+      `).join('');
+    }
+
+    function openBlockModal(id, role, name) {
+      pendingBlockTarget = { id, role, name };
+      document.getElementById('blockModalSubtitle').textContent =
+        `Blocking ${role}: ${name}. Seller shops & products are automatically suspended when blocked.`;
+
+      const relevant = state.policies.filter(
+        (p) => p.target_role === role || p.target_role === 'both'
+      );
+      const select = document.getElementById('blockPolicySelect');
+      select.innerHTML = `<option value="">-- Choose a policy or write custom reason --</option>` +
+        relevant.map((p) => `<option value="[${escapeHtml(p.code)}] ${escapeHtml(p.title)}: ${escapeHtml(p.description)}">[${escapeHtml(p.code)}] ${escapeHtml(p.title)}</option>`).join('');
+
+      document.getElementById('blockReasonInput').value = '';
+      document.getElementById('blockModal').classList.remove('hidden');
+    }
+
+    function applySelectedPolicy() {
+      const val = document.getElementById('blockPolicySelect').value;
+      if (val) document.getElementById('blockReasonInput').value = val;
+    }
+
+    function closeBlockModal() {
+      pendingBlockTarget = null;
+      document.getElementById('blockModal').classList.add('hidden');
+    }
+
+    async function confirmBlockUser() {
+      if (!pendingBlockTarget) return;
+      const reason = document.getElementById('blockReasonInput').value.trim() || 'Violation of Online Bazar Policy';
+      try {
+        await apiFetch(`/api/users/${pendingBlockTarget.id}/block`, {
+          method: 'POST',
+          body: JSON.stringify({ isBlocked: true, reason }),
+        });
+        closeBlockModal();
+        await loadOverview();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function unblockUser(userId) {
+      if (!confirm('Unblock this account and restore marketplace access?')) return;
+      try {
+        await apiFetch(`/api/users/${userId}/block`, {
+          method: 'POST',
+          body: JSON.stringify({ isBlocked: false, reason: '' }),
+        });
+        await loadOverview();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    document.getElementById('policyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      try {
+        await apiFetch('/api/policies', {
+          method: 'POST',
+          body: JSON.stringify({
+            code: document.getElementById('polCode').value,
+            target_role: document.getElementById('polRole').value,
+            severity: document.getElementById('polSeverity').value,
+            title: document.getElementById('polTitle').value,
+            description: document.getElementById('polDesc').value,
+          }),
+        });
+        e.target.reset();
+        await loadOverview();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
+
+    if (adminToken) {
+      showView('dashboard');
+      loadOverview();
+    }
+  </script>
+</body>
+</html>
